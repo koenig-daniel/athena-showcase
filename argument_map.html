@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Argument Map — Corona & Pandemie</title>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dagre/0.8.5/dagre.min.js"></script>
+<style>
+:root {
+  --paper:      #f0ece4;
+  --paper-dark: #e0dbd0;
+  --ink:        #1a1a18;
+  --ink-faded:  #5a5850;
+  --ink-light:  #9a9488;
+  --border:     #ccc8c0;
+  --green:      #4a8a5a;
+  --red:        #c05050;
+  --warm:       #8a7a5a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--paper);
+  font-family: 'Courier Prime', monospace;
+  color: var(--ink);
+  overflow: hidden;
+  height: 100vh; width: 100vw;
+}
+#header {
+  position: fixed; top: 0; left: 0; right: 0;
+  z-index: 100;
+  background: var(--paper);
+  border-bottom: 1.5px solid var(--ink);
+  padding: 10px 16px;
+  display: flex; align-items: baseline; gap: 14px;
+  height: 44px;
+}
+.header-title {
+  font-family: 'Special Elite', serif;
+  font-size: 15px; color: var(--ink);
+}
+.header-sub {
+  font-family: 'Courier Prime', monospace;
+  font-size: 10px; color: var(--ink-faded);
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+.filter-group {
+  display: flex; align-items: baseline; gap: 8px;
+  border-left: 1px solid var(--ink-light);
+  padding-left: 14px; margin-left: auto;
+}
+.filter-label {
+  font-size: 10px; color: var(--ink-faded);
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+.topic-dropdown { position: relative; }
+.topic-dropdown-toggle {
+  font-family: 'Courier Prime', monospace; font-size: 11px;
+  background: none; border: none;
+  border-bottom: 1.5px solid var(--ink);
+  color: var(--ink); cursor: pointer;
+  padding: 2px 16px 2px 0; letter-spacing: 0.04em;
+  position: relative; white-space: nowrap;
+}
+.topic-dropdown-toggle::after {
+  content: '▾'; position: absolute; right: 0; font-size: 8px; top: 2px;
+}
+.topic-dropdown-menu {
+  display: none; position: absolute;
+  top: calc(100% + 8px); right: 0;
+  background: var(--paper); border: 1.5px solid var(--ink);
+  list-style: none; min-width: 180px; z-index: 200;
+  box-shadow: 3px 3px 0 rgba(0,0,0,0.07);
+}
+.topic-dropdown-menu.open { display: block; }
+.topic-dropdown-item {
+  padding: 8px 14px;
+  font-family: 'Courier Prime', monospace; font-size: 11px;
+  letter-spacing: 0.04em; color: var(--ink-faded);
+  cursor: pointer; border-bottom: 1px solid var(--paper-dark);
+}
+.topic-dropdown-item:last-child { border-bottom: none; }
+.topic-dropdown-item:hover { background: var(--paper-dark); color: var(--ink); }
+.topic-dropdown-item.active { color: var(--ink); font-weight: 700; }
+#canvas {
+  position: fixed; top: 44px; left: 0;
+  width: 100%; height: calc(100% - 44px);
+  cursor: grab;
+}
+#canvas:active { cursor: grabbing; }
+#info-panel {
+  position: fixed; top: 44px; right: 0;
+  width: 290px; height: calc(100% - 44px);
+  background: var(--paper); border-left: 1.5px solid var(--ink);
+  z-index: 90; padding: 18px 16px; overflow-y: auto;
+  transform: translateX(100%); transition: transform 0.22s ease;
+}
+#info-panel.open { transform: translateX(0); }
+#panel-close {
+  position: absolute; top: 10px; right: 12px;
+  background: none; border: none; font-size: 20px; cursor: pointer;
+  color: var(--ink-faded); font-family: 'Courier Prime', monospace;
+}
+.panel-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-faded); margin-bottom: 3px; }
+.panel-type { font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; margin-bottom: 12px; }
+.panel-id { font-size: 10px; font-weight: 400; color: var(--ink-light); letter-spacing: 0.04em; }
+.panel-text { font-size: 13px; line-height: 1.6; margin-bottom: 14px; }
+.panel-person { font-size: 11px; color: var(--ink-faded); font-style: italic; border-top: 1px solid var(--paper-dark); padding-top: 8px; margin-top: 4px; }
+.conn-title { font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-faded); margin: 12px 0 6px; }
+.conn-item { font-size: 11px; line-height: 1.4; padding: 6px 8px; margin-bottom: 4px; border-left: 3px solid; background: var(--paper-dark); cursor: pointer; }
+.conn-item:hover { opacity: 0.7; }
+.panel-source { padding: 7px 10px; margin-bottom: 6px; background: var(--paper-dark); border-left: 3px solid #5050a0; }
+.panel-source-quote { font-size: 11px; line-height: 1.5; color: var(--ink); font-style: italic; margin-bottom: 4px; }
+.panel-source-meta { font-size: 10px; color: var(--ink-faded); letter-spacing: 0.02em; }
+#legend {
+  position: fixed; bottom: 16px; left: 16px;
+  z-index: 100; background: var(--paper);
+  border: 1px solid var(--ink-light); padding: 10px 14px;
+  font-size: 10px; color: var(--ink-faded);
+}
+.legend-title { font-weight: 700; font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink); margin-bottom: 7px; }
+.legend-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.legend-divider { margin-top: 8px; border-top: 1px solid #ccc; padding-top: 8px; }
+.leg-node { width: 12px; height: 12px; border: 1.5px solid; flex-shrink: 0; }
+.leg-line { width: 24px; height: 2px; flex-shrink: 0; }
+.leg-ra  { background: #4a8a5a; }
+.leg-ca  { background: repeating-linear-gradient(90deg,#c05050 0,#c05050 5px,transparent 5px,transparent 9px); }
+.leg-ya  { background: repeating-linear-gradient(90deg,#8a7a5a 0,#8a7a5a 2px,transparent 2px,transparent 6px); }
+#controls {
+  position: fixed; bottom: 16px; right: 16px;
+  z-index: 100; display: flex; flex-direction: column; gap: 5px;
+}
+.ctrl-btn {
+  background: var(--paper); border: 1.5px solid var(--ink);
+  color: var(--ink); font-family: 'Courier Prime', monospace;
+  font-size: 16px; width: 34px; height: 34px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.ctrl-btn:hover { background: var(--ink); color: var(--paper); }
+.ctrl-btn.active { background: var(--ink); color: var(--paper); }
+#hint {
+  position: fixed; top: 54px; left: 50%; transform: translateX(-50%);
+  font-size: 10px; color: var(--ink-light); letter-spacing: 0.06em;
+  text-transform: uppercase; pointer-events: none; z-index: 50;
+  opacity: 1; transition: opacity 1s;
+}
+#hint.hidden { opacity: 0; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div class="header-title">Argument Map</div>
+  <div class="header-sub">Corona & Pandemie</div>
+  <div class="filter-group">
+    <label id="filter-label" class="filter-label">Sprecher</label>
+    <div id="filter-dropdown"></div>
+  </div>
+</div>
+
+<div id="hint">Klicken zum Öffnen · Ziehen zum Navigieren · Scrollen zum Zoomen</div>
+
+<svg id="canvas">
+  <defs>
+    <marker id="arrow-ra" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#4a8a5a"/>
+    </marker>
+    <marker id="arrow-ca" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#c05050"/>
+    </marker>
+    <marker id="arrow-ya" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#8a7a5a"/>
+    </marker>
+  </defs>
+  <g id="viewport"></g>
+</svg>
+
+<div id="info-panel">
+  <button id="panel-close">×</button>
+  <div id="panel-content"></div>
+</div>
+
+<div id="legend">
+  <div class="legend-title">Legende</div>
+  <div class="legend-row"><div class="leg-node" style="border-color:#1a1a18;background:#eae6de"></div><span>These / Argument</span></div>
+  <div id="legend-l-row" class="legend-row" style="opacity:0.35"><div class="leg-node" style="border-color:#5050a0;background:#f0f0f8"></div><span>Zitat (L-Node)</span></div>
+  <div class="legend-divider">
+    <div class="legend-row"><div class="leg-line leg-ra"></div><span>stützt</span></div>
+    <div class="legend-row"><div class="leg-line leg-ca"></div><span>erwidert</span></div>
+    <div id="legend-ya-row" class="legend-row" style="opacity:0.35"><div class="leg-line leg-ya"></div><span>assertiert</span></div>
+  </div>
+</div>
+
+<div id="controls">
+  <button class="ctrl-btn" id="btn-expand"   title="Alles aufklappen">⊞</button>
+  <button class="ctrl-btn" id="btn-collapse" title="Alles zuklappen">⊟</button>
+  <button class="ctrl-btn" id="btn-zoom-in"  title="Zoom +">+</button>
+  <button class="ctrl-btn" id="btn-zoom-out" title="Zoom −">−</button>
+  <button class="ctrl-btn" id="btn-reset"    title="Zurücksetzen">↺</button>
+  <button class="ctrl-btn" id="btn-show-l"   title="Zitate einblenden" style="font-size:13px">L</button>
+</div>
+
+<script>
+const GRAPH_DATA = {"nodes": [{"id": "59", "topic": "corona", "type": "i", "text": "Die Aufarbeitung der Corona-Pandemie zeigt, dass staatliche Krisenentscheidungen trotz intensiver Beratung das gesellschaftliche Vertrauen dauerhaft beschädigen können.", "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "60", "topic": "corona", "type": "i", "text": "Die Corona-Politik wurde in 39 Ministerpräsidentenkonferenzen kollektiv beraten — es handelte sich um intensive gemeinsame Entscheidungsprozesse, keine Willkürentscheidungen.", "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "61", "topic": "corona", "type": "ra", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "62", "topic": "corona", "type": "l", "text": "Das war keine einsame Zeit, Corona. Wir hatten 39 MPKs zu Corona. Die meisten natürlich digital. Das war eine Phase intensivster Beratung, wie wir sie sonst in der Dichte nicht haben.", "person": null, "speaker": "Winfried Kretschmann", "party": ["Grüne"], "date": "2026-05-12", "source_url": null, "source_description": "Markus Lanz, ZDF, 12.05.2026", "position_type": "timestamp", "position_value": "00:10:36", "creation_mode": "ai"}, {"id": "63", "topic": "corona", "type": "ya", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "64", "topic": "corona", "type": "i", "text": "Die Impfpflichts-Debatte hat das öffentliche Vertrauen in die Corona-Politik dauerhaft und erheblich beschädigt.", "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "65", "topic": "corona", "type": "ra", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "66", "topic": "corona", "type": "l", "text": "Am Anfang hatte das berühmte Team \"Vorsicht\" einen sehr großen Rückhalt. Und dann die Debatte um die Impfpflicht hat viel kaputt gemacht. So diese Frage, müssen wir die Leute zwingen, sich zu impfen — das hat Verletzungen hinterlassen.", "person": null, "speaker": "Melanie Amann", "party": null, "date": "2026-05-12", "source_url": null, "source_description": "Markus Lanz, ZDF, 12.05.2026", "position_type": "timestamp", "position_value": "00:14:19", "creation_mode": "ai"}, {"id": "67", "topic": "corona", "type": "ya", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "68", "topic": "corona", "type": "i", "text": "Medien haben bei Corona-Protesten übermäßig auf Extremisten fokussiert und die bürgerliche Mitte ignoriert — das hat Glaubwürdigkeit und Vertrauen gekostet.", "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "69", "topic": "corona", "type": "ra", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "70", "topic": "corona", "type": "l", "text": "Wir haben uns vielleicht auch zu sehr fokussiert auf die \"Radikalinskis\", die da mitgegangen sind, und haben vielleicht zu wenig darauf geachtet, dass es auch einen bürgerlichen, friedlichen, gemäßigten Mainstream gibt, denen das zu viel wurde. Und da haben wir auch viel verloren an Glaubwürdigkeit, an Sympathie.", "person": null, "speaker": "Melanie Amann", "party": null, "date": "2026-05-12", "source_url": null, "source_description": "Markus Lanz, ZDF, 12.05.2026", "position_type": "timestamp", "position_value": "00:15:27", "creation_mode": "ai"}, {"id": "71", "topic": "corona", "type": "ya", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "72", "topic": "corona", "type": "i", "text": "Die politische Kehrtwende bei der Impfpflicht nach der Bundestagswahl — explizites Versprechen zuerst, Einführung danach — erschütterte das öffentliche Vertrauen massiv.", "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "73", "topic": "corona", "type": "ra", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "74", "topic": "corona", "type": "l", "text": "Vor der Bundestagswahl saßen hier reihenweise Spitzenpolitiker, die sagten: \"Impfpflicht in Deutschland, das wollen wir so nicht machen.\" Bundestagswahl vorbei und dann: \"Die Lage hat sich verändert, wir müssen es jetzt doch machen.\" Das ist eine 180-Grad-Kehrtwende.", "person": null, "speaker": "Markus Lanz", "party": null, "date": "2026-05-12", "source_url": null, "source_description": "Markus Lanz, ZDF, 12.05.2026", "position_type": "timestamp", "position_value": "00:16:34", "creation_mode": "ai"}, {"id": "75", "topic": "corona", "type": "ya", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "76", "topic": "corona", "type": "i", "text": "Eine Impfpflicht ist nur gerechtfertigt, wenn der Impfstoff zuverlässig vor Ansteckung schützt — da dies bei Corona-Impfstoffen nicht gegeben war, war der Impfpflicht-Vorstoß sachlich obsolet, nicht politisch opportunistisch.", "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "77", "topic": "corona", "type": "ca", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "78", "topic": "corona", "type": "l", "text": "Nach drei Wochen war der Artikel falsch. Weil man kann nicht für eine Impfpflicht eintreten, wenn die nicht wirklich richtig gut wirkt. Wenn du eine Impfpflicht machst, dann muss der Impfstoff quasi hundertprozentig wirken. Das war nicht der Fall und damit war das obsolet.", "person": null, "speaker": "Winfried Kretschmann", "party": ["Grüne"], "date": "2026-05-12", "source_url": null, "source_description": "Markus Lanz, ZDF, 12.05.2026", "position_type": "timestamp", "position_value": "00:17:40", "creation_mode": "ai"}, {"id": "79", "topic": "corona", "type": "ya", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "80", "topic": "corona", "type": "i", "text": "Das politische Handeln in der ersten Pandemie-Phase war dem Erkenntnisstand angemessen; das zu lange Festhalten an Maßnahmen lag an von der Wissenschaft bei jeder neuen Mutation neu kommunizierten Risiken — kein politisches Versagen.", "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "81", "topic": "corona", "type": "ra", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "82", "topic": "corona", "type": "l", "text": "Erstmal muss man sagen, wir hatten in der damaligen Politik einen Konsens. Und der hieß, wir wollten Leben retten. Das haben wir in der ersten Phase sehr gut gemacht. Ich teile aus heutiger Perspektive die Kritik, dass wir zu lange daran festgehalten haben. Aber mit jeder neuen Mutation wurden neue Risiken von der Wissenschaft kommuniziert.", "person": null, "speaker": "Stephan Weil", "party": ["SPD"], "date": "2026-05-12", "source_url": null, "source_description": "Markus Lanz, ZDF, 12.05.2026", "position_type": "timestamp", "position_value": "00:18:52", "creation_mode": "ai"}, {"id": "83", "topic": "corona", "type": "ya", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "84", "topic": "corona", "type": "i", "text": "Politische Entscheidungsträger, die in der Corona-Krise nach bestem damaligem Wissen gehandelt haben, schulden der Öffentlichkeit keine nachträgliche Entschuldigung.", "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "85", "topic": "corona", "type": "ra", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "86", "topic": "corona", "type": "l", "text": "Da habe ich mir echt nichts vorzuwerfen. Das muss ich klipp und klar sagen. Ich werde oft aufgefordert, mich zu entschuldigen. In der Situation habe ich richtig gehandelt. Wir haben das alles gut geprüft und abgewogen und du musst in der Situation handeln.", "person": null, "speaker": "Winfried Kretschmann", "party": ["Grüne"], "date": "2026-05-12", "source_url": null, "source_description": "Markus Lanz, ZDF, 12.05.2026", "position_type": "timestamp", "position_value": "00:20:06", "creation_mode": "ai"}, {"id": "87", "topic": "corona", "type": "ya", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "88", "topic": "corona", "type": "i", "text": "Das menschliche Gehirn kann exponentielle Infektionsdynamik intuitiv nicht erfassen — deshalb waren frühe Präventivmaßnahmen in der Pandemie zwingend notwendig.", "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "89", "topic": "corona", "type": "ra", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "90", "topic": "corona", "type": "l", "text": "Für exponentielle Vorgänge haben wir keinen Wahrnehmungsapparat. Wahrscheinlich hat das die Population der Evolution ausgerottet — es hat sich nichts vererbt. Wenn Sie in einer Pandemie etwas eindämmen wollen, müssen Sie handeln, bevor die Kurve steigt. Sonst wirkt es gar nicht mehr.", "person": null, "speaker": "Winfried Kretschmann", "party": ["Grüne"], "date": "2026-05-12", "source_url": null, "source_description": "Markus Lanz, ZDF, 12.05.2026", "position_type": "timestamp", "position_value": "00:20:25", "creation_mode": "ai"}, {"id": "91", "topic": "corona", "type": "ya", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "92", "topic": "corona", "type": "ya", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "93", "topic": "corona", "type": "i", "text": "Auch korrekte Krisenentscheidungen erfordern kommunikative Empathie für diejenigen, die sich durch die Maßnahmen verletzt fühlen.", "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "94", "topic": "corona", "type": "ca", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "95", "topic": "corona", "type": "l", "text": "Natürlich haben Sie recht. Wir waren alle damals in derselben Situation. Und trotzdem leben wir mit dem Problem, dass Teile der Öffentlichkeit heute sagen, das war gemein, und wir fühlen uns bestätigt, dass das falsch war. Man muss irgendwie einen Weg finden, diese Leute abzuholen und Empathie zu zeigen.", "person": null, "speaker": "Melanie Amann", "party": null, "date": "2026-05-12", "source_url": null, "source_description": "Markus Lanz, ZDF, 12.05.2026", "position_type": "timestamp", "position_value": "00:21:27", "creation_mode": "ai"}, {"id": "96", "topic": "corona", "type": "ya", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "97", "topic": "corona", "type": "ya", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "98", "topic": "corona", "type": "i", "text": "Demonstranten, die das Pandemie-Risiko grundsätzlich ablehnten, handelten angesichts der Tausenden Toten und Long-Covid-Geschädigten unverantwortlich — der Ruf nach Empathie für sie ist nur sehr bedingt gerechtfertigt.", "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "99", "topic": "corona", "type": "ca", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "100", "topic": "corona", "type": "l", "text": "Sehr bedingt an der Stelle — weil viele von denen, die da mitgelaufen sind, das Risiko als solches nicht akzeptieren mochten. Das habe ich damals nicht verstanden, ich verstehe es heute auch nicht. Und dazu sind viel zu viele Menschen an Corona gestorben und viel zu viele Menschen heute mit Long-Covid wirklich schwer geschädigt.", "person": null, "speaker": "Stephan Weil", "party": ["SPD"], "date": "2026-05-12", "source_url": null, "source_description": "Markus Lanz, ZDF, 12.05.2026", "position_type": "timestamp", "position_value": "00:22:37", "creation_mode": "ai"}, {"id": "101", "topic": "corona", "type": "ya", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "102", "topic": "corona", "type": "i", "text": "Gelebte Empathie für das Leid der Bevölkerung ist wirksamer als formale Entschuldigungen, um das durch die Corona-Maßnahmen verlorene Vertrauen zurückzugewinnen.", "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "103", "topic": "corona", "type": "ra", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}, {"id": "104", "topic": "corona", "type": "l", "text": "Ich glaube, man muss einfach diese Empathie den Leuten zeigen: \"Ich verstehe, was dich damals so aufgewühlt hat. Meine Entscheidung war richtig aus meiner Sicht. Aber ich verstehe, dass es dich damals so aufgewühlt hat.\" Das ist wirksamer als eine formale Entschuldigung — Habeck hat sich für alles entschuldigt, es hat ihm nicht geholfen.", "person": null, "speaker": "Melanie Amann", "party": null, "date": "2026-05-12", "source_url": null, "source_description": "Markus Lanz, ZDF, 12.05.2026", "position_type": "timestamp", "position_value": "00:25:04", "creation_mode": "ai"}, {"id": "105", "topic": "corona", "type": "ya", "text": null, "person": null, "speaker": null, "party": null, "date": null, "source_url": null, "source_description": null, "position_type": null, "position_value": null, "creation_mode": "ai"}], "edges": [{"from": "60", "to": "61"}, {"from": "61", "to": "59"}, {"from": "62", "to": "63"}, {"from": "63", "to": "60"}, {"from": "64", "to": "65"}, {"from": "65", "to": "59"}, {"from": "66", "to": "67"}, {"from": "67", "to": "64"}, {"from": "68", "to": "69"}, {"from": "69", "to": "64"}, {"from": "70", "to": "71"}, {"from": "71", "to": "68"}, {"from": "72", "to": "73"}, {"from": "73", "to": "64"}, {"from": "74", "to": "75"}, {"from": "75", "to": "72"}, {"from": "76", "to": "77"}, {"from": "77", "to": "72"}, {"from": "78", "to": "79"}, {"from": "79", "to": "76"}, {"from": "80", "to": "81"}, {"from": "81", "to": "59"}, {"from": "82", "to": "83"}, {"from": "83", "to": "80"}, {"from": "84", "to": "85"}, {"from": "85", "to": "59"}, {"from": "86", "to": "87"}, {"from": "87", "to": "84"}, {"from": "88", "to": "89"}, {"from": "89", "to": "84"}, {"from": "90", "to": "91"}, {"from": "91", "to": "88"}, {"from": "90", "to": "92"}, {"from": "92", "to": "89"}, {"from": "93", "to": "94"}, {"from": "94", "to": "84"}, {"from": "95", "to": "96"}, {"from": "96", "to": "84"}, {"from": "95", "to": "97"}, {"from": "97", "to": "93"}, {"from": "98", "to": "99"}, {"from": "99", "to": "93"}, {"from": "100", "to": "101"}, {"from": "101", "to": "98"}, {"from": "102", "to": "103"}, {"from": "103", "to": "93"}, {"from": "104", "to": "105"}, {"from": "105", "to": "102"}], "groups": []};
+
+const NODE_W  = 190;
+const NODE_H  = 115;
+const SNODE_W = 52;
+const SNODE_H = 22;
+
+function nodeDims(type) {
+  return (type === 'ra' || type === 'ca' || type === 'ya')
+    ? { w: SNODE_W, h: SNODE_H }
+    : { w: NODE_W,  h: NODE_H  };
+}
+
+const TYPE = {
+  i:  { bg: '#eae6de', bgRoot: '#f8f5ef', stroke: '#1a1a18', sw: 1.5, swRoot: 2.5, tc: '#1a1a18', label: 'I-Node' },
+  l:  { bg: '#f0f0f8', bgRoot: '#f0f0f8', stroke: '#5050a0', sw: 1.5, swRoot: 1.5, tc: '#1a1a3a', label: 'L-Node' },
+  ra: { bg: '#d8ead0', stroke: '#4a8a5a', sw: 1, tc: '#2a5a3a', label: 'RA' },
+  ca: { bg: '#ead8d8', stroke: '#c05050', sw: 1, tc: '#7a2020', label: 'CA' },
+  ya: { bg: '#ede8d8', stroke: '#8a7a5a', sw: 1, tc: '#5a4a2a', label: 'YA' },
+};
+
+let NODES      = [];
+let EDGES      = [];
+let GROUPS     = [];
+let collapsed  = new Set();
+let selectedId = null;
+let activeFilter = null;
+let filterField  = 'speaker';
+let rankdir      = 'BT';
+let layoutMode   = 'graph';
+let layout    = {};
+let transform = { x: 0, y: 0, scale: 1 };
+let showLNodes = false;
+let dragging  = false;
+let dragStart = { x: 0, y: 0 };
+
+const svg = document.getElementById('canvas');
+const vp  = document.getElementById('viewport');
+
+function svgEl(tag, attrs = {}) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+function getRootINodes(visibleNodeIds) {
+  const nodeMap = Object.fromEntries(NODES.map(n => [n.id, n]));
+  const hasOutgoing = new Set(
+    EDGES
+      .filter(e =>
+        nodeMap[e.from]?.type === 'i' &&
+        (nodeMap[e.to]?.type === 'ra' || nodeMap[e.to]?.type === 'ca') &&
+        (!visibleNodeIds || visibleNodeIds.has(e.to))
+      )
+      .map(e => e.from)
+  );
+  return new Set(NODES.filter(n => n.type === 'i' && !hasOutgoing.has(n.id)).map(n => n.id));
+}
+
+function findSNodeBetween(childId, parentId) {
+  const nodeMap = Object.fromEntries(NODES.map(n => [String(n.id), n]));
+  for (const e1 of EDGES) {
+    if (String(e1.from) !== String(childId)) continue;
+    const sn = nodeMap[String(e1.to)];
+    if (!sn || (sn.type !== 'ra' && sn.type !== 'ca')) continue;
+    if (EDGES.some(e2 => String(e2.from) === String(sn.id) && String(e2.to) === String(parentId)))
+      return sn.id;
+  }
+  return null;
+}
+
+function applyGroups() {
+  for (const group of GROUPS) {
+    const grpId   = `grp_${group.id}`;
+    const grpSnId = `grp_sn_${group.id}`;
+    NODES.push({ id: grpId,   type: 'i', text: group.label, _virtual: true });
+    NODES.push({ id: grpSnId, type: group.edge_type,         _virtual: true });
+    EDGES.push({ from: grpId,   to: grpSnId });
+    EDGES.push({ from: grpSnId, to: String(group.parent_id) });
+    for (const memberId of group.members) {
+      const snId = findSNodeBetween(memberId, group.parent_id);
+      if (snId != null) {
+        const idx = EDGES.findIndex(e => String(e.from) === String(snId) && String(e.to) === String(group.parent_id));
+        if (idx >= 0) EDGES[idx] = { ...EDGES[idx], to: grpId };
+      }
+    }
+  }
+}
+
+function getVisibleNodes() {
+  const visible = new Set([...getRootINodes(null)].filter(id => NODES.some(n => n.id === id)));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const e of EDGES) {
+      if (visible.has(e.to) && !collapsed.has(e.to) && !visible.has(e.from)) {
+        visible.add(e.from); changed = true;
+      }
+    }
+  }
+  if (!showLNodes) {
+    for (const n of NODES) {
+      if (n.type === 'l' || n.type === 'ya') visible.delete(n.id);
+    }
+  }
+  return visible;
+}
+
+function edgeStyleFrom(fromType, toType) {
+  if (fromType === 'ra' || toType === 'ra') return { stroke: '#4a8a5a', dasharray: 'none', marker: 'url(#arrow-ra)' };
+  if (fromType === 'ca' || toType === 'ca') return { stroke: '#c05050', dasharray: '5,4',  marker: 'url(#arrow-ca)' };
+  if (fromType === 'ya' || toType === 'ya') return { stroke: '#8a7a5a', dasharray: '2,4',  marker: 'url(#arrow-ya)' };
+  return { stroke: '#888', dasharray: 'none', marker: 'url(#arrow-ra)' };
+}
+
+function nodeMatchesFilter(n, field, value) {
+  const f = n[field];
+  if (f == null) return false;
+  return Array.isArray(f) ? f.includes(value) : f === value;
+}
+
+function computeLayout(visibleNodeIds) {
+  const g = new dagre.graphlib.Graph({ multigraph: true });
+  g.setGraph({ rankdir, nodesep: 30, ranksep: 55, marginx: 40, marginy: 40 });
+  g.setDefaultEdgeLabel(() => ({}));
+  for (const n of NODES) {
+    if (visibleNodeIds.has(n.id)) {
+      const { w, h } = nodeDims(n.type);
+      g.setNode(n.id, { width: w, height: h });
+    }
+  }
+  for (const e of EDGES) {
+    if (visibleNodeIds.has(e.from) && visibleNodeIds.has(e.to))
+      g.setEdge(e.from, e.to, {}, `${e.from}→${e.to}`);
+  }
+  dagre.layout(g);
+  const result = {};
+  g.nodes().forEach(id => {
+    const gn   = g.node(id);
+    const node = NODES.find(nd => String(nd.id) === String(id));
+    const { w, h } = nodeDims(node?.type);
+    result[id] = { x: gn.x - w / 2, y: gn.y - h / 2 };
+  });
+  const rootIds = getRootINodes(visibleNodeIds);
+  const rootYs  = [...rootIds].map(id => result[id]?.y).filter(y => y != null);
+  if (rootYs.length > 0) {
+    const topY = Math.min(...rootYs);
+    rootIds.forEach(id => { if (result[id]) result[id].y = topY; });
+  }
+  const gi = g.graph();
+  result._w = gi.width  || 800;
+  result._h = gi.height || 600;
+  return result;
+}
+
+function render() {
+  const visible    = getVisibleNodes();
+  layout = computeLayout(visible);
+  const rootINodes = getRootINodes(visible);
+  vp.innerHTML = '';
+  vp.setAttribute('transform', `translate(${transform.x},${transform.y}) scale(${transform.scale})`);
+  const nodeMap = Object.fromEntries(NODES.map(n => [n.id, n]));
+
+  const edgeLayer = svgEl('g');
+  for (const e of EDGES) {
+    if (!visible.has(e.from) || !visible.has(e.to)) continue;
+    const from  = layout[e.from], to = layout[e.to];
+    const fromD = nodeDims(nodeMap[e.from]?.type), toD = nodeDims(nodeMap[e.to]?.type);
+    const style = edgeStyleFrom(nodeMap[e.from]?.type, nodeMap[e.to]?.type);
+    const x1 = from.x + fromD.w / 2, y1 = from.y;
+    const x2 = to.x   + toD.w   / 2, y2 = to.y + toD.h;
+    const my = (y1 + y2) / 2;
+    edgeLayer.appendChild(svgEl('path', {
+      d: `M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}`,
+      fill: 'none', stroke: style.stroke, 'stroke-width': '1.5',
+      'stroke-dasharray': style.dasharray, 'marker-end': style.marker, opacity: '0.75',
+    }));
+  }
+  vp.appendChild(edgeLayer);
+
+  const nodeLayer = svgEl('g');
+  for (const n of NODES) {
+    if (!visible.has(n.id)) continue;
+    const pos = layout[n.id];
+    const cfg = TYPE[n.type];
+    const isSelected = selectedId === n.id;
+
+    if (n.type === 'ra' || n.type === 'ca' || n.type === 'ya') {
+      const g = svgEl('g', { transform: `translate(${pos.x},${pos.y})`, style: 'cursor:pointer' });
+      g.appendChild(svgEl('rect', { x:0, y:0, width:SNODE_W, height:SNODE_H,
+        fill:cfg.bg, stroke:cfg.stroke, 'stroke-width': isSelected ? 2 : cfg.sw, rx:3 }));
+      if (n.type === 'ra' || n.type === 'ca') {
+        const tl = svgEl('text', { x:4, y:9, 'font-family':'Courier Prime,monospace',
+          'font-size':'8', fill:'#9a9488', 'letter-spacing':'0.08' });
+        tl.textContent = n.type; g.appendChild(tl);
+        const lbl = svgEl('text', { x:SNODE_W/2, y:19, 'text-anchor':'middle',
+          'font-family':'sans-serif', 'font-size':'13', 'font-weight':'700', fill:cfg.tc });
+        lbl.textContent = n.type === 'ra' ? '✓' : '✗';
+        g.appendChild(lbl);
+      } else {
+        const lbl = svgEl('text', { x:SNODE_W/2, y:SNODE_H/2+4, 'text-anchor':'middle',
+          'font-family':'Courier Prime,monospace', 'font-size':'10', 'font-weight':'700',
+          fill:cfg.tc, 'letter-spacing':'0.08' });
+        lbl.textContent = 'YA'; g.appendChild(lbl);
+      }
+      g.addEventListener('click', () => selectNode(n.id));
+      nodeLayer.appendChild(g);
+      continue;
+    }
+
+    const isRoot    = n.type === 'i' && rootINodes.has(n.id);
+    const isVirtual = !!n._virtual;
+    const dimmed    = activeFilter !== null && !isVirtual && !nodeMatchesFilter(n, filterField, activeFilter);
+    const g = svgEl('g', { transform:`translate(${pos.x},${pos.y})`,
+      style:'cursor:pointer', opacity: dimmed ? '0.25' : '1' });
+    g.appendChild(svgEl('rect', { x:3, y:3, width:NODE_W, height:NODE_H, fill:'rgba(0,0,0,0.055)', rx:2 }));
+    g.appendChild(svgEl('rect', { x:0, y:0, width:NODE_W, height:NODE_H,
+      fill: isRoot ? cfg.bgRoot : cfg.bg, stroke:cfg.stroke,
+      'stroke-width': isSelected ? 3 : (isRoot ? cfg.swRoot : cfg.sw),
+      'stroke-dasharray': isVirtual ? '6,3' : 'none', rx:2 }));
+    const tl = svgEl('text', { x:9, y:16, 'font-family':'Courier Prime,monospace',
+      'font-size':'8', fill:'#9a9488', 'letter-spacing':'0.08' });
+    tl.textContent = cfg.label.toUpperCase(); g.appendChild(tl);
+    const fo = svgEl('foreignObject', { x:0, y:18, width:NODE_W, height:NODE_H-40 });
+    const div = document.createElement('div');
+    div.style.cssText = `font-family:'Courier Prime',monospace;font-size:11px;line-height:1.4;color:${cfg.tc};padding:2px 9px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;word-break:break-word`;
+    div.textContent = n.text; fo.appendChild(div); g.appendChild(fo);
+    const pfo = svgEl('foreignObject', { x:0, y:NODE_H-24, width:NODE_W, height:22 });
+    const pdiv = document.createElement('div');
+    pdiv.style.cssText = `font-family:'Courier Prime',monospace;font-size:8.5px;color:#9a9488;font-style:italic;padding:0 9px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis`;
+    pdiv.textContent = n.speaker || n.person || ''; pfo.appendChild(pdiv); g.appendChild(pfo);
+    const hasRaCaChildren = n.type === 'i' && EDGES.some(e =>
+      e.to === n.id && (nodeMap[e.from]?.type === 'ra' || nodeMap[e.from]?.type === 'ca'));
+    if (hasRaCaChildren) {
+      const isCollapsed = collapsed.has(n.id);
+      const tg = svgEl('g', { transform:`translate(${NODE_W-18},${NODE_H-18})`, style:'cursor:pointer' });
+      tg.appendChild(svgEl('circle', { cx:7, cy:7, r:7, fill:'white', stroke:cfg.stroke, 'stroke-width':1 }));
+      const tt = svgEl('text', { x:7, y:11, 'text-anchor':'middle',
+        'font-family':'Courier Prime,monospace', 'font-size':'12', fill:cfg.stroke });
+      tt.textContent = isCollapsed ? '+' : '−'; tg.appendChild(tt);
+      tg.addEventListener('click', ev => {
+        ev.stopPropagation();
+        collapsed.has(n.id) ? collapsed.delete(n.id) : collapsed.add(n.id);
+        render();
+      });
+      g.appendChild(tg);
+    }
+    g.addEventListener('click', () => selectNode(n.id));
+    nodeLayer.appendChild(g);
+  }
+  vp.appendChild(nodeLayer);
+}
+
+function selectNode(id) {
+  selectedId = id;
+  const node = NODES.find(n => n.id === id);
+  if (!node) return;
+  const cfg = TYPE[node.type] || TYPE.i;
+  const nodeMap = Object.fromEntries(NODES.map(n => [n.id, n]));
+
+  if (node.type === 'ra' || node.type === 'ca' || node.type === 'ya') {
+    const roleLabel = node.type === 'ra' ? 'stützt' : node.type === 'ca' ? 'erwidert' : 'assertiert';
+    document.getElementById('panel-content').innerHTML = `
+      <div class="panel-label">S-Node</div>
+      <div class="panel-type" style="color:${cfg.stroke}">${cfg.label} <span class="panel-id">#${node.id}</span></div>
+      <div class="panel-text" style="color:${cfg.tc}">${roleLabel}</div>`;
+    document.getElementById('info-panel').classList.add('open');
+    render(); return;
+  }
+
+  let sourcesHtml = '', connHtml = '';
+  if (node.type === 'i') {
+    const directYa = EDGES.filter(e => e.to === id && nodeMap[e.from]?.type === 'ya').map(e => nodeMap[e.from]);
+    const snodeToI = EDGES.filter(e => e.to === id && (nodeMap[e.from]?.type === 'ra' || nodeMap[e.from]?.type === 'ca')).map(e => nodeMap[e.from]);
+    const inferenceYa = snodeToI.flatMap(sn => EDGES.filter(e => e.to === sn.id && nodeMap[e.from]?.type === 'ya').map(e => nodeMap[e.from]));
+    const seenYa = new Set();
+    const allYa = [...directYa, ...inferenceYa].filter(ya => { if (!ya || seenYa.has(ya.id)) return false; seenYa.add(ya.id); return true; });
+    const lNodes = []; const seenL = new Set();
+    for (const ya of allYa) {
+      EDGES.filter(e => e.to === ya.id && nodeMap[e.from]?.type === 'l').forEach(e => {
+        const l = nodeMap[e.from];
+        if (l && !seenL.has(l.id)) { seenL.add(l.id); lNodes.push(l); }
+      });
+    }
+    if (lNodes.length) {
+      sourcesHtml = `<div class="conn-title">Quellen</div>`;
+      for (const l of lNodes) {
+        const meta = [l.speaker, l.source_description, l.date].filter(Boolean).join(' · ');
+        sourcesHtml += `<div class="panel-source"><div class="panel-source-quote">❝ ${l.text}</div>${meta ? `<div class="panel-source-meta">${meta}</div>` : ''}</div>`;
+      }
+    }
+    const outRA = [], outCA = [], inRA = [], inCA = [];
+    for (const e of EDGES.filter(e2 => e2.from === id)) {
+      const sn = nodeMap[e.to]; if (!sn) continue;
+      EDGES.filter(e2 => e2.from === sn.id).forEach(e2 => {
+        const t = nodeMap[e2.to]; if (!t) return;
+        if (sn.type === 'ra') outRA.push(t); if (sn.type === 'ca') outCA.push(t);
+      });
+    }
+    for (const e of EDGES.filter(e2 => e2.to === id)) {
+      const sn = nodeMap[e.from]; if (!sn) continue;
+      EDGES.filter(e2 => e2.to === sn.id).forEach(e2 => {
+        const s = nodeMap[e2.from]; if (!s || s.type !== 'i') return;
+        if (sn.type === 'ra') inRA.push(s); if (sn.type === 'ca') inCA.push(s);
+      });
+    }
+    if (outRA.length || outCA.length) {
+      connHtml += `<div class="conn-title">Dieses Argument …</div>`;
+      for (const t of outRA) connHtml += `<div class="conn-item" data-id="${t.id}" style="border-color:#4a8a5a"><span style="color:#4a8a5a;font-weight:700">stützt:</span> ${t.text.slice(0,90)}…</div>`;
+      for (const t of outCA) connHtml += `<div class="conn-item" data-id="${t.id}" style="border-color:#c05050"><span style="color:#c05050;font-weight:700">erwidert:</span> ${t.text.slice(0,90)}…</div>`;
+    }
+    if (inRA.length || inCA.length) {
+      connHtml += `<div class="conn-title">Wird gestützt / erwidert durch:</div>`;
+      for (const s of inRA) connHtml += `<div class="conn-item" data-id="${s.id}" style="border-color:#4a8a5a"><span style="color:#4a8a5a;font-weight:700">Stützung:</span> ${s.text.slice(0,90)}…</div>`;
+      for (const s of inCA) connHtml += `<div class="conn-item" data-id="${s.id}" style="border-color:#c05050"><span style="color:#c05050;font-weight:700">Erwiderung:</span> ${s.text.slice(0,90)}…</div>`;
+    }
+  }
+
+  document.getElementById('panel-content').innerHTML = `
+    <div class="panel-label">Argument</div>
+    <div class="panel-type" style="color:${cfg.stroke}">${cfg.label} <span class="panel-id">#${node.id}</span></div>
+    <div class="panel-text">${node.text || ''}</div>
+    ${node.speaker || node.person ? `<div class="panel-person">— ${node.speaker || node.person}</div>` : ''}
+    ${node.source_description ? `<div class="panel-person">${node.source_description}</div>` : ''}
+    ${node.date ? `<div class="panel-person">${node.date}</div>` : ''}
+    ${sourcesHtml ? `<div>${sourcesHtml}</div>` : ''}
+    ${connHtml ? `<div>${connHtml}</div>` : ''}
+  `;
+  document.querySelectorAll('.conn-item').forEach(el =>
+    el.addEventListener('click', () => { selectNode(el.dataset.id); centerOn(el.dataset.id); }));
+  document.getElementById('info-panel').classList.add('open');
+  render();
+}
+
+function svgDims() {
+  const r = svg.getBoundingClientRect();
+  return { w: r.width, h: r.height };
+}
+
+function centerOn(id) {
+  const pos = layout[id]; if (!pos) return;
+  const node = NODES.find(n => String(n.id) === String(id));
+  const { w, h } = nodeDims(node?.type);
+  const { w: svgW, h: svgH } = svgDims();
+  transform.x = svgW / 2 - (pos.x + w / 2) * transform.scale;
+  transform.y = svgH / 2 - (pos.y + h / 2) * transform.scale;
+  render();
+}
+
+function fitToView() {
+  render();
+  const { w: svgW, h: svgH } = svgDims();
+  const gw = layout._w || 800, gh = layout._h || 600;
+  transform.scale = Math.min(svgW / (gw + 80), svgH / (gh + 80), 1.4);
+  transform.x = (svgW - gw * transform.scale) / 2;
+  transform.y = (svgH - gh * transform.scale) / 2;
+  render();
+}
+
+svg.addEventListener('mousedown', e => {
+  if (e.target.closest('[style*="cursor:pointer"]')) return;
+  dragging = true;
+  dragStart = { x: e.clientX - transform.x, y: e.clientY - transform.y };
+});
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  transform.x = e.clientX - dragStart.x;
+  transform.y = e.clientY - dragStart.y;
+  render();
+});
+window.addEventListener('mouseup', () => { dragging = false; });
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? 0.9 : 1.11;
+  const r = svg.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  transform.x = mx - (mx - transform.x) * delta;
+  transform.y = my - (my - transform.y) * delta;
+  transform.scale *= delta;
+  render();
+}, { passive: false });
+
+document.getElementById('btn-expand').addEventListener('click',   () => { collapsed.clear(); fitToView(); });
+document.getElementById('btn-collapse').addEventListener('click', () => { getRootINodes(null).forEach(id => collapsed.add(id)); fitToView(); });
+document.getElementById('btn-zoom-in').addEventListener('click',  () => { transform.scale *= 1.2; render(); });
+document.getElementById('btn-zoom-out').addEventListener('click', () => { transform.scale *= 0.8; render(); });
+document.getElementById('btn-reset').addEventListener('click', () => {
+  selectedId = null;
+  document.getElementById('info-panel').classList.remove('open');
+  fitToView();
+});
+document.getElementById('panel-close').addEventListener('click', () => {
+  selectedId = null;
+  document.getElementById('info-panel').classList.remove('open');
+  render();
+});
+document.getElementById('btn-show-l').addEventListener('click', () => {
+  showLNodes = !showLNodes;
+  document.getElementById('btn-show-l').classList.toggle('active', showLNodes);
+  document.getElementById('legend-l-row').style.opacity  = showLNodes ? '1' : '0.35';
+  document.getElementById('legend-ya-row').style.opacity = showLNodes ? '1' : '0.35';
+  render();
+});
+window.addEventListener('resize', fitToView);
+document.addEventListener('click', () =>
+  document.querySelectorAll('.topic-dropdown-menu.open').forEach(m => m.classList.remove('open')));
+
+function buildFilterDropdown(values) {
+  const container = document.getElementById('filter-dropdown');
+  container.innerHTML = '';
+  const wrapper = document.createElement('div');
+  wrapper.className = 'topic-dropdown';
+  const toggle = document.createElement('button');
+  toggle.className = 'topic-dropdown-toggle';
+  toggle.textContent = 'Alle';
+  const menu = document.createElement('ul');
+  menu.className = 'topic-dropdown-menu';
+  const makeItem = (label, value) => {
+    const li = document.createElement('li');
+    li.className = 'topic-dropdown-item';
+    li.textContent = label;
+    li.addEventListener('click', () => {
+      activeFilter = value; toggle.textContent = label;
+      menu.querySelectorAll('.active').forEach(el => el.classList.remove('active'));
+      li.classList.add('active'); menu.classList.remove('open'); render();
+    });
+    return li;
+  };
+  const allItem = makeItem('Alle', null);
+  allItem.classList.add('active');
+  menu.appendChild(allItem);
+  values.forEach(v => menu.appendChild(makeItem(v, v)));
+  toggle.addEventListener('click', e => { e.stopPropagation(); menu.classList.toggle('open'); });
+  wrapper.appendChild(toggle); wrapper.appendChild(menu);
+  container.appendChild(wrapper);
+}
+
+// Init with embedded data
+NODES  = GRAPH_DATA.nodes;
+EDGES  = GRAPH_DATA.edges;
+GROUPS = GRAPH_DATA.groups || [];
+applyGroups();
+
+const speakerValues = [...new Set(NODES.flatMap(n => n.speaker ? [n.speaker] : []))].sort((a,b) => a.localeCompare(b));
+buildFilterDropdown(speakerValues);
+
+requestAnimationFrame(fitToView);
+setTimeout(() => document.getElementById('hint').classList.add('hidden'), 4000);
+</script>
+</body>
+</html>
